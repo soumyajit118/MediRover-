@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediRover — Live Console</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+  :root{
+    --bg:#0f172a; --card:rgba(30,41,59,0.8); --card-solid:#1e293b; --border:#334155; --border-soft:rgba(51,65,85,0.7);
+    --ink:#f1f5f9; --ink-dim:#94a3b8; --ink-faint:#64748b;
+    --teal:#2dd4bf; --teal-strong:#14b8a6; --teal-bg:rgba(20,184,166,0.1); --teal-border:rgba(20,184,166,0.2);
+    --rose:#fb7185; --rose-strong:#e11d48; --rose-bg:rgba(225,29,72,0.15); --rose-border:rgba(225,29,72,0.4);
+    --amber:#fbbf24; --emerald:#34d399;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;padding:20px 16px 60px;}
+  .wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:22px;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  /* header */
+  header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--card);backdrop-filter:blur(8px);border:1px solid var(--border-soft);padding:18px 20px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,0.3);}
+  .brand-row{display:flex;align-items:center;gap:10px;}
+  .brand-row h1{font-size:22px;font-weight:800;margin:0;color:var(--teal);letter-spacing:-0.02em;}
+  .badge{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;background:var(--teal-bg);color:#5eead4;border:1px solid var(--teal-border);}
+  header p{margin:4px 0 0;font-size:12px;color:var(--ink-faint);}
+  .header-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .demo-toggle{padding:7px 12px;border-radius:10px;font-size:11.5px;font-weight:600;border:1px solid transparent;cursor:pointer;transition:background .15s;}
+  .demo-toggle.on{background:rgba(245,158,11,0.15);color:#fcd34d;border-color:rgba(245,158,11,0.3);}
+  .demo-toggle.off{background:var(--card-solid);color:#cbd5e1;border-color:var(--border-soft);}
+  .conn-pill{display:flex;align-items:center;gap:8px;background:rgba(15,23,42,0.6);border:1px solid var(--border-soft);padding:7px 12px;border-radius:10px;font-size:11.5px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ink-faint);}
+  .dot.on{background:var(--emerald);box-shadow:0 0 0 3px rgba(52,211,153,0.2);}
+  .dot.warn{background:var(--amber);}
+  .dot.err{background:var(--rose);}
+
+  /* fall banner */
+  .fall-banner{display:none;align-items:center;justify-content:space-between;gap:14px;background:var(--rose-bg);border:1px solid var(--rose-border);color:#fecdd3;padding:14px 18px;border-radius:14px;}
+  .fall-banner.show{display:flex;}
+  .fall-banner .left{display:flex;align-items:center;gap:12px;}
+  .fall-banner h4{margin:0;font-size:13.5px;font-weight:600;}
+  .fall-banner p{margin:2px 0 0;font-size:11.5px;color:#fda4af;}
+  .fall-banner button{background:var(--rose-strong);color:#fff;border:none;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;}
+
+  /* connection card */
+  .conn-card{background:rgba(30,41,59,0.5);border:1px solid var(--border-soft);border-radius:16px;padding:16px 18px;}
+  .conn-card label{font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:8px;}
+  .conn-row{display:flex;gap:10px;flex-wrap:wrap;}
+  .conn-row input{flex:1;min-width:200px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:9px 14px;color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  .conn-row input:focus{outline:none;border-color:var(--teal);}
+  .btn{padding:9px 18px;border-radius:10px;font-size:13px;font-weight:600;border:none;cursor:pointer;transition:background .15s, transform .1s;}
+  .btn:active{transform:scale(0.97);}
+  .btn-teal{background:var(--teal-strong);color:#fff;}
+  .btn-teal:hover{background:#0d9488;}
+  .btn-muted{background:var(--card-solid);color:#e2e8f0;border:1px solid var(--border-soft);}
+  .btn-muted:hover{background:#28374b;}
+
+  /* layout */
+  .grid{display:grid;grid-template-columns:7fr 5fr;gap:22px;}
+  @media(max-width:920px){.grid{grid-template-columns:1fr;}}
+  .col{display:flex;flex-direction:column;gap:22px;}
+  .panel{background:var(--card);border:1px solid var(--border-soft);border-radius:18px;padding:18px 20px;box-shadow:0 6px 20px rgba(0,0,0,0.25);}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .panel-title{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px;color:#f1f5f9;}
+  .panel-sub{font-size:11.5px;color:var(--ink-faint);margin:2px 0 14px;}
+  svg.i{width:17px;height:17px;flex-shrink:0;}
+
+  /* camera */
+  .live-tag{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:#fda4af;background:var(--rose-bg);border:1px solid var(--rose-border);padding:3px 9px;border-radius:6px;}
+  .live-tag .ping{width:6px;height:6px;border-radius:50%;background:var(--rose-strong);animation:ping 1.4s ease-out infinite;}
+  @keyframes ping{0%{transform:scale(1);opacity:1;}75%,100%{transform:scale(2.2);opacity:0;}}
+  .cam-frame{position:relative;aspect-ratio:16/9;background:#020617;border:1px solid #1e293b;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  .cam-frame img{width:100%;height:100%;object-fit:cover;display:block;}
+  .cam-empty{text-align:center;color:var(--ink-faint);font-size:12px;padding:20px;}
+  .cam-hud{position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;background:rgba(15,23,42,0.85);backdrop-filter:blur(4px);border:1px solid var(--border-soft);border-radius:8px;padding:6px 12px;font-size:10px;color:#cbd5e1;font-family:'IBM Plex Mono',monospace;}
+
+  /* telemetry */
+  .tele-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  .tele-card{background:rgba(30,41,59,0.8);border:1px solid var(--border-soft);border-radius:12px;padding:14px;}
+  .tele-card .top{display:flex;justify-content:space-between;align-items:center;color:var(--ink-faint);margin-bottom:4px;}
+  .tele-card .top span{font-size:11.5px;font-weight:500;}
+  .tele-val{font-family:'IBM Plex Mono',monospace;font-size:23px;font-weight:700;color:#f1f5f9;}
+  .tele-val.warn{color:var(--amber);}
+  .tele-val.good{color:var(--emerald);}
+  .tele-note{font-size:10px;color:var(--ink-faint);margin-top:4px;}
+  canvas{max-height:150px;margin-top:14px;}
+
+  /* log */
+  .term{background:#020617;border:1px solid #1e293b;border-radius:14px;padding:14px 16px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#94a3b8;}
+  .term-head{display:flex;justify-content:space-between;align-items:center;color:#e2e8f0;font-weight:600;margin-bottom:8px;font-family:'Inter',sans-serif;font-size:12.5px;}
+  .term-dot{width:8px;height:8px;border-radius:50%;background:var(--teal-strong);}
+  .term-body{max-height:130px;overflow-y:auto;}
+  .term-body div{margin-bottom:4px;color:#cbd5e1;}
+
+  /* SOS */
+  .sos-panel{background:rgba(76,5,25,0.4);border:1px solid rgba(159,18,57,0.6);}
+  .sos-title{display:flex;align-items:center;gap:8px;color:#fb7185;font-weight:600;font-size:14.5px;margin-bottom:6px;}
+  .sos-panel p{font-size:11.5px;color:#fda4af;margin:0 0 14px;}
+  .sos-btn{width:100%;padding:14px;background:var(--rose-strong);color:#fff;font-weight:700;font-size:14px;border:none;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 20px rgba(225,29,72,0.3);}
+  .sos-btn:hover{background:#be123c;}
+
+  /* forms in side panels */
+  .side-form input, .side-form input[type=time]{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--ink);font-size:12.5px;margin-bottom:8px;}
+  .side-form input:focus{outline:none;border-color:var(--teal);}
+  .side-row{display:flex;gap:8px;}
+  .side-row > *{flex:1;}
+  .add-btn{width:100%;padding:8px;background:var(--card-solid);border:1px solid var(--border-soft);color:#e2e8f0;font-size:12px;font-weight:600;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px;}
+  .add-btn:hover{background:#28374b;}
+  .sync-btn{width:100%;padding:9px;background:var(--teal-bg);border:1px solid var(--teal-border);color:#5eead4;font-size:12px;font-weight:600;border-radius:9px;cursor:pointer;margin-top:8px;}
+  .sync-btn:hover{background:rgba(20,184,166,0.18);}
+  .save-note{font-size:11px;color:var(--emerald);height:14px;margin-top:4px;}
+
+  .list-item{display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,0.6);border:1px solid var(--border-soft);padding:10px 12px;border-radius:10px;font-size:12px;margin-bottom:8px;}
+  .list-item .time{font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--teal);font-size:13.5px;margin-right:8px;}
+  .list-item .label{color:#cbd5e1;}
+  .list-item .name{font-weight:600;color:#e2e8f0;}
+  .list-item .rel{font-size:10px;color:var(--ink-faint);}
+  .list-item .phone{font-family:'IBM Plex Mono',monospace;color:#5eead4;}
+  .list-item .del{background:none;border:none;color:var(--ink-faint);cursor:pointer;padding:4px;}
+  .list-item .del:hover{color:var(--rose);}
+  .call-now-btn{background:var(--teal-bg);border:1px solid var(--teal-border);color:#5eead4;font-size:11px;font-weight:600;padding:5px 9px;border-radius:7px;cursor:pointer;white-space:nowrap;}
+  .call-now-btn:hover{background:rgba(20,184,166,0.2);}
+  .empty-note{font-size:12px;color:var(--ink-faint);font-style:italic;padding:6px 0;}
+  .list-scroll{max-height:190px;overflow-y:auto;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="brand-row">
+        <h1>MediRover</h1>
+        <span class="badge">Live Console</span>
+      </div>
+      <p>Autonomous Health Telemetry &amp; Patient Assist System</p>
+    </div>
+    <div class="header-controls">
+      <button class="demo-toggle on" id="demoToggle" onclick="toggleDemo()">⚡ Demo Mode Active</button>
+      <div class="conn-pill"><span class="dot" id="connDot"></span><span id="connText">Simulated hardware</span></div>
+    </div>
+  </header>
+
+  <div class="fall-banner" id="fallBanner">
+    <div class="left">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>
+      <div>
+        <h4 id="fallTitle">Fall alert detected!</h4>
+        <p id="fallSub">Waiting for confirmation on the rover…</p>
+      </div>
+    </div>
+    <button onclick="dismissFallBanner()">Dismiss alarm</button>
+  </div>
+
+  <section class="conn-card">
+    <label>Rover IP address (ESP32 Action board)</label>
+    <div class="conn-row">
+      <input type="text" id="boardIp" placeholder="e.g. 192.168.1.42" value="192.168.1.42">
+      <button class="btn btn-teal" id="connectBtn" onclick="connectDevice()">Connect hardware</button>
+      <button class="btn btn-muted" onclick="disconnectDevice()" style="display:none;" id="disconnectBtn">Disconnect</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <!-- LEFT -->
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2"><path d="M23 7l-7 5 7 5V7z M1 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H1a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
+            ESP32-CAM live view
+          </div>
+          <span class="live-tag" id="liveTag" style="display:none;"><span class="ping"></span>LIVE</span>
+        </div>
+        <div class="cam-frame">
+          <img id="camStream" style="display:none;" onerror="camStreamFailed()">
+          <div class="cam-empty" id="camPlaceholder">Camera offline. Connect the rover to start the stream.</div>
+          <div class="cam-hud" id="camHud" style="display:none;">
+            <span>RES: 640x480 MJPEG</span><span>SOURCE: camera board</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">Room conditions</div></div>
+        <div class="tele-grid">
+          <div class="tele-card">
+            <div class="top"><span>Temperature</span>
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" style="width:15px;height:15px;"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+            </div>
+            <div class="tele-val" id="mTemp">—</div>
+            <div class="tele-note" id="mTempNote">No data yet</div>
+          </div>
+          <div class="tele-card">
+            <div class="top"><span>Air quality</span>
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" style="width:15px;height:15px;"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+            </div>
+            <div class="tele-val good" id="mAqi">—</div>
+            <div class="tele-note" id="mAqiNote">No data yet</div>
+          </div>
+          <div class="tele-card">
+            <div class="top"><span>Rover status</span>
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" style="width:15px;height:15px;"><path d="M5 12.55a11 11 0 0 1 14 0M8.5 16.5a7 7 0 0 1 7 0M12 20h.01"/></svg>
+            </div>
+            <div class="tele-val" id="mRoverStatus" style="font-size:15px;">Idle</div>
+            <div class="tele-note" id="mRoverNote">—</div>
+          </div>
+        </div>
+        <canvas id="envChart" height="55"></canvas>
+      </div>
+
+      <div class="panel term">
+        <div class="term-head"><span>Telemetry terminal log</span><span class="term-dot"></span></div>
+        <div class="term-body" id="logBox"><div>[System] Demo mode initialized.</div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="col">
+      <div class="panel sos-panel">
+        <div class="sos-title">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>
+          Emergency voice broadcast
+        </div>
+        <p>Starts a 30-second confirmation window, same as an automatic fall detection. Twilio only calls if it isn't confirmed okay in time.</p>
+        <button class="sos-btn" onclick="triggerSOS()">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          Trigger emergency SOS call
+        </button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+            Medication schedule
+          </div>
+          <span style="font-size:11px;color:var(--ink-faint);" id="alarmCount">0 alarms set</span>
+        </div>
+        <div class="side-form">
+          <div class="side-row">
+            <input type="time" id="alarmTime">
+            <input type="text" id="alarmLabel" placeholder="Medication description...">
+          </div>
+          <button class="add-btn" onclick="addAlarm()">+ Add RTC alarm</button>
+        </div>
+        <div class="list-scroll" id="alarmList"></div>
+        <button class="sync-btn" onclick="syncAlarms()">Sync to rover</button>
+        <div class="save-note" id="alarmSaveNote"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            Caregiver contacts
+          </div>
+        </div>
+        <div class="side-form">
+          <input type="text" id="cName" placeholder="Contact name">
+          <div class="side-row">
+            <input type="text" id="cRel" placeholder="Relation (e.g. Doctor)">
+            <input type="tel" id="cPhone" placeholder="+countrycode number">
+          </div>
+          <button class="add-btn" onclick="addContact()">+ Save contact</button>
+        </div>
+        <div class="list-scroll" id="contactList"></div>
+        <button class="sync-btn" onclick="syncContacts()">Sync contacts to rover</button>
+        <div class="save-note" id="contactSyncNote"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let boardBase = null;
+let knownCamIp = null;
+let pollTimer = null;
+let demoTimer = null;
+let isDemoMode = true;
+let envChart = null;
+const envData = { labels: [], temp: [], aqi: [] };
+const MAX_POINTS = 20;
+
+function log(msg){
+  const box = document.getElementById('logBox');
+  const line = document.createElement('div');
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  box.prepend(line);
+}
+
+function setConn(state, text){
+  document.getElementById('connDot').className = 'dot' + (state ? ' ' + state : '');
+  document.getElementById('connText').textContent = text;
+}
+
+// ---- Demo mode ----
+function toggleDemo(){
+  if(boardBase){ log('Disconnect from real hardware before toggling demo mode.'); return; }
+  isDemoMode = !isDemoMode;
+  const btn = document.getElementById('demoToggle');
+  if(isDemoMode){
+    btn.textContent = '⚡ Demo Mode Active'; btn.className = 'demo-toggle on';
+    setConn('on', 'Simulated hardware');
+    startDemoLoop();
+    log('Demo mode activated.');
+  } else {
+    btn.textContent = 'Enable Demo Mode'; btn.className = 'demo-toggle off';
+    setConn('', 'Offline');
+    stopDemoLoop();
+    log('Demo mode deactivated.');
+  }
+}
+function startDemoLoop(){
+  stopDemoLoop();
+  updateDemoTelemetry();
+  demoTimer = setInterval(updateDemoTelemetry, 3000);
+  document.getElementById('camStream').style.display='none';
+  document.getElementById('camPlaceholder').style.display='block';
+  document.getElementById('camPlaceholder').textContent = 'Demo mode — connect real hardware to view the live feed.';
+}
+function stopDemoLoop(){ if(demoTimer) clearInterval(demoTimer); }
+function updateDemoTelemetry(){
+  const temp = (24 + Math.sin(Date.now()/3000)*1.2).toFixed(1);
+  const aqi = Math.floor(40 + Math.random()*10);
+  setTempDisplay(parseFloat(temp), 'Room normal (simulated)');
+  setAqiDisplay(aqi, 'AQI good (simulated)');
+  pushEnvPoint(parseFloat(temp), aqi);
+}
+
+// ---- Connection ----
+function connectDevice(){
+  const ip = document.getElementById('boardIp').value.trim();
+  if(!ip){ log('Enter the rover IP first.'); return; }
+  isDemoMode = false; stopDemoLoop();
+  document.getElementById('demoToggle').textContent = 'Enable Demo Mode';
+  document.getElementById('demoToggle').className = 'demo-toggle off';
+  boardBase = `http://${ip}`;
+  document.getElementById('connectBtn').style.display='none';
+  document.getElementById('disconnectBtn').style.display='inline-block';
+  log(`Connecting to rover at ${boardBase} ...`);
+  pollStatus();
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(pollStatus, 4000);
+}
+function disconnectDevice(){
+  boardBase = null; knownCamIp = null;
+  if(pollTimer) clearInterval(pollTimer);
+  document.getElementById('connectBtn').style.display='inline-block';
+  document.getElementById('disconnectBtn').style.display='none';
+  setConn('', 'Offline');
+  stopStream();
+  log('Disconnected from rover hardware.');
+}
+
+// ---- Camera ----
+function startStream(camIp){
+  const img = document.getElementById('camStream');
+  img.src = `http://${camIp}:81/stream`;
+  img.style.display = 'block';
+  document.getElementById('camPlaceholder').style.display = 'none';
+  document.getElementById('camHud').style.display = 'flex';
+  document.getElementById('liveTag').style.display = 'flex';
+}
+function stopStream(){
+  const img = document.getElementById('camStream');
+  img.src=''; img.style.display='none';
+  document.getElementById('camPlaceholder').style.display='block';
+  document.getElementById('camPlaceholder').textContent = 'Camera offline. Connect the rover to start the stream.';
+  document.getElementById('camHud').style.display='none';
+  document.getElementById('liveTag').style.display='none';
+}
+function camStreamFailed(){
+  document.getElementById('camPlaceholder').textContent = 'Camera registered but stream failed to load.';
+  document.getElementById('camPlaceholder').style.display='block';
+  document.getElementById('camStream').style.display='none';
+  document.getElementById('liveTag').style.display='none';
+}
+
+// ---- Chart ----
+function initChart(){
+  const ctx = document.getElementById('envChart');
+  envChart = new Chart(ctx, {
+    type:'line',
+    data:{ labels: envData.labels, datasets:[
+      { label:'Temp (°C)', data: envData.temp, borderColor:'#2dd4bf', backgroundColor:'rgba(45,212,191,0.08)', tension:0.3, pointRadius:0 },
+      { label:'AQI', data: envData.aqi, borderColor:'#fb7185', backgroundColor:'rgba(251,113,133,0.08)', tension:0.3, pointRadius:0 }
+    ]},
+    options:{ responsive:true, animation:false,
+      plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{size:11}, color:'#94a3b8' } } },
+      scales:{ x:{ ticks:{color:'#64748b'}, grid:{color:'#1e293b'} }, y:{ ticks:{color:'#64748b'}, grid:{color:'#1e293b'} } }
+    }
+  });
+}
+function pushEnvPoint(temp, aqi){
+  const t = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  envData.labels.push(t); envData.temp.push(temp); envData.aqi.push(aqi);
+  if(envData.labels.length > MAX_POINTS){ envData.labels.shift(); envData.temp.shift(); envData.aqi.shift(); }
+  envChart.update();
+}
+function setTempDisplay(val, note){
+  document.getElementById('mTemp').textContent = val + '°C';
+  document.getElementById('mTempNote').textContent = note;
+}
+function setAqiDisplay(val, note){
+  const el = document.getElementById('mAqi');
+  el.textContent = val;
+  el.className = 'tele-val ' + (val > 150 ? 'warn' : 'good');
+  document.getElementById('mAqiNote').textContent = note;
+}
+
+// ---- Status polling (real hardware) ----
+async function pollStatus(){
+  if(!boardBase) return;
+  try{
+    const res = await fetch(`${boardBase}/status`, {mode:'cors'});
+    const data = await res.json();
+    setConn('on', 'Hardware online');
+
+    const temp = data.temperature ?? null;
+    const aqi = data.aqi ?? null;
+    if(temp != null) setTempDisplay(temp, 'Room normal'); else setTempDisplay('—','No data');
+    if(aqi != null) setAqiDisplay(aqi, aqi > 150 ? 'AQI elevated' : 'AQI good'); else setAqiDisplay('—','No data');
+    if(temp != null && aqi != null) pushEnvPoint(temp, aqi);
+
+    document.getElementById('mRoverStatus').textContent = data.fall_detected ? 'Alert' : 'Idle';
+    document.getElementById('mRoverNote').textContent = data.fall_detected ? 'Fall event active' : 'Nominal';
+
+    if(data.fall_detected){ showFallBanner(data.fall_confirmed); } else { dismissFallBannerUI(); }
+
+    if(data.cam_ip){
+      if(data.cam_ip !== knownCamIp){
+        knownCamIp = data.cam_ip;
+        log(`Camera board registered at ${knownCamIp}.`);
+        startStream(knownCamIp);
+      }
+    } else {
+      stopStream();
+    }
+  }catch(err){
+    setConn('err', 'Hardware unreachable');
+    log('Could not reach the rover — check it is powered on and on the same network.');
+  }
+}
+
+function showFallBanner(confirmed){
+  document.getElementById('fallBanner').classList.add('show');
+  document.getElementById('fallTitle').textContent = confirmed ? 'Fall confirmed' : 'Fall alert detected!';
+  document.getElementById('fallSub').textContent = confirmed
+    ? 'Emergency contacts have been notified via Twilio.'
+    : 'Waiting for confirmation — an automatic call will be placed if unconfirmed.';
+}
+function dismissFallBannerUI(){ document.getElementById('fallBanner').classList.remove('show'); }
+function dismissFallBanner(){
+  dismissFallBannerUI();
+  sendCommand('confirm_ok');
+  log('Marked as okay — cancelling any pending emergency call.');
+}
+
+async function sendCommand(cmd){
+  if(!boardBase){ log('Not connected to real hardware — this is a no-op in demo mode.'); return; }
+  try{
+    await fetch(`${boardBase}/command`, { method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify({command: cmd}) });
+    log(`Command "${cmd}" acknowledged.`);
+  }catch(err){ log(`Failed to send "${cmd}" — rover unreachable.`); }
+}
+function triggerSOS(){
+  log('⚠ SOS pressed — starting 30s confirmation window (Twilio only calls if unconfirmed).');
+  sendCommand('sos');
+}
+
+// ---- Alarms ----
+async function loadAlarms(){
+  try{ const r = await window.storage.get('med_alarms', false); return r ? JSON.parse(r.value) : [
+    {time:"08:00", label:"Blood Pressure Meds (1 Pill)"},
+    {time:"20:00", label:"Multivitamin & Calcium"}
+  ]; } catch(e){ return []; }
+}
+async function saveAlarms(list){ await window.storage.set('med_alarms', JSON.stringify(list), false); }
+function renderAlarms(list){
+  const box = document.getElementById('alarmList');
+  document.getElementById('alarmCount').textContent = `${list.length} alarm${list.length===1?'':'s'} set`;
+  if(!list.length){ box.innerHTML = '<div class="empty-note">No alarms set yet.</div>'; return; }
+  list.sort((a,b)=> a.time.localeCompare(b.time));
+  box.innerHTML = list.map((a,i)=>`
+    <div class="list-item">
+      <div><span class="time">${a.time}</span><span class="label">${escapeHtml(a.label||'Medication')}</span></div>
+      <button class="del" onclick="deleteAlarm(${i})">✕</button>
+    </div>`).join('');
+}
+async function addAlarm(){
+  const time = document.getElementById('alarmTime').value;
+  const label = document.getElementById('alarmLabel').value.trim();
+  if(!time){ log('Pick a time first.'); return; }
+  const list = await loadAlarms();
+  list.push({time, label});
+  await saveAlarms(list);
+  renderAlarms(list);
+  log(`Scheduled new alarm for ${time}`);
+  document.getElementById('alarmTime').value=''; document.getElementById('alarmLabel').value='';
+}
+async function deleteAlarm(i){
+  const list = await loadAlarms(); list.splice(i,1); await saveAlarms(list); renderAlarms(list);
+  log('Medication alarm removed.');
+}
+async function syncAlarms(){
+  const list = await loadAlarms();
+  const note = document.getElementById('alarmSaveNote');
+  if(!boardBase){ note.textContent = 'Connect real hardware first.'; setTimeout(()=>note.textContent='',2000); return; }
+  try{
+    await fetch(`${boardBase}/schedule`, { method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify({alarms: list}) });
+    note.textContent = 'Synced to rover.';
+    log(`Synced ${list.length} alarm(s) to the rover.`);
+  }catch(e){ note.textContent = 'Could not reach rover to sync.'; }
+  setTimeout(()=>note.textContent='',2000);
+}
+
+// ---- Contacts ----
+async function loadContacts(){
+  try{ const r = await window.storage.get('emergency_contacts', false); return r ? JSON.parse(r.value) : [
+    {name:"Dr. Elena Vance", rel:"Primary Physician", phone:"+15552345678"},
+    {name:"Sarah Jenkins", rel:"Daughter / Primary Caregiver", phone:"+15559876543"}
+  ]; } catch(e){ return []; }
+}
+async function saveContacts(list){
+  await window.storage.set('emergency_contacts', JSON.stringify(list), false);
+}
+function renderContacts(list){
+  const box = document.getElementById('contactList');
+  if(!list.length){ box.innerHTML = '<div class="empty-note">No emergency contacts saved yet.</div>'; return; }
+  box.innerHTML = list.map((c,i)=>`
+    <div class="list-item">
+      <div><div class="name">${escapeHtml(c.name)}</div><div class="rel">${escapeHtml(c.rel||'')} • <span class="phone">${escapeHtml(c.phone)}</span></div></div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="call-now-btn" onclick="callNow(${i})" title="Call this contact now">📞 Call</button>
+        <button class="del" onclick="deleteContact(${i})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+async function callNow(i){
+  if(!boardBase){ log('Connect to the rover first.'); return; }
+  const list = await loadContacts();
+  const c = list[i];
+  if(!c) return;
+  log(`Calling ${c.name} (${c.phone}) now...`);
+  try{
+    const res = await fetch(`${boardBase}/call_now`, { method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone: c.phone}) });
+    const data = await res.json();
+    log(data.status === 'ok' ? `Call to ${c.name} connected.` : `Call to ${c.name} failed.`);
+  }catch(e){
+    log(`Could not reach the rover to call ${c.name}.`);
+  }
+}
+function escapeHtml(str){ return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+async function addContact(){
+  const name = document.getElementById('cName').value.trim();
+  const rel = document.getElementById('cRel').value.trim();
+  const phone = document.getElementById('cPhone').value.trim();
+  if(!name || !phone){ log('Name and phone number are required.'); return; }
+  const list = await loadContacts();
+  list.push({name, rel, phone});
+  await saveContacts(list);
+  renderContacts(list);
+  log(`Emergency contact added: ${name}`);
+  document.getElementById('cName').value=''; document.getElementById('cRel').value=''; document.getElementById('cPhone').value='';
+}
+async function deleteContact(i){
+  const list = await loadContacts(); list.splice(i,1); await saveContacts(list); renderContacts(list);
+  log('Contact removed.');
+}
+async function syncContacts(){
+  const list = await loadContacts();
+  const note = document.getElementById('contactSyncNote');
+  if(!boardBase){ note.textContent = 'Connect real hardware first.'; setTimeout(()=>note.textContent='',2000); return; }
+  if(!list.length){ note.textContent = 'Add a contact first.'; setTimeout(()=>note.textContent='',2000); return; }
+  try{
+    await fetch(`${boardBase}/contacts`, { method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify({contacts: list}) });
+    note.textContent = 'Synced to rover.';
+    log(`Synced ${list.length} emergency contact(s) to the rover.`);
+  }catch(e){ note.textContent = 'Could not reach rover to sync.'; }
+  setTimeout(()=>note.textContent='',2000);
+}
+
+(async function init(){
+  initChart();
+  renderAlarms(await loadAlarms());
+  renderContacts(await loadContacts());
+  startDemoLoop();
+})();
+</script>
+</body>
+</html>
